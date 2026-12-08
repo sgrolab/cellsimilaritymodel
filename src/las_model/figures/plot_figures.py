@@ -132,14 +132,14 @@ def figure_02():
     graphic = img.imread(PROJECT_DIR / 'graphics/ngigraphic40.png')
 
     with open(PROJECT_DIR / 'asymmetric/single_partition_bias_screen/single_partition_bias_screen.pickle','rb') as f:
-        biases,vardsis,vardrnd,normvar = pickle.load(f)
+        biases,vardsis,vardrnd,normvar,_ = pickle.load(f)     # _: errors and batch counts
 
     with open(PROJECT_DIR / 'burstSize/burstSize_prodA-2/burstSize_prodA-2.pickle','rb') as f:
-        burstSizes_0,prodAs_0,Aeqs_0,Beqs_0,normvarAs_0,normvarBs_0 = pickle.load(f)
+        burstSizes_0,prodAs_0,Aeqs_0,Beqs_0,normvarAs_0,normvarBs_0,_ = pickle.load(f)
     with open(PROJECT_DIR / 'burstSize/burstSize_prodA-1/burstSize_prodA-1.pickle','rb') as f:
-        burstSizes_1,prodAs_1,Aeqs_1,Beqs_1,normvarAs_1,normvarBs_1 = pickle.load(f)
+        burstSizes_1,prodAs_1,Aeqs_1,Beqs_1,normvarAs_1,normvarBs_1,_ = pickle.load(f)
     with open(PROJECT_DIR / 'burstSize/burstSize_prodA-0/burstSize_prodA-0.pickle','rb') as f:
-        burstSizes_2,prodAs_2,Aeqs_2,Beqs_2,normvarAs_2,normvarBs_2 = pickle.load(f)
+        burstSizes_2,prodAs_2,Aeqs_2,Beqs_2,normvarAs_2,normvarBs_2,_ = pickle.load(f)
     colors = [enzymeColor,color_L,[68/255,10/255,21/255]]
 
     with open(PROJECT_DIR / 'varTcc/single_var_cell_cycle_time/single_var_cell_cycle_time.pickle','rb') as f:

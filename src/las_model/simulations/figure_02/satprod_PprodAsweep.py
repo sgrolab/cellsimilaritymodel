@@ -4,7 +4,7 @@ import numpy as np
 from las_model.utils.cell import Cell
 from las_model.utils.config import PROJECT_DIR
 from las_model.utils.output import save_experiment
-from las_model.utils.parallel import run_pool
+from las_model.utils.batches import run_batches
 from las_model.utils.analyze import calculate_division_differences
 
 # Experiment metadata
@@ -13,7 +13,17 @@ metadata = {
     'experiment_directory': 'satprod',
     'created': datetime.now().isoformat(),
     'seed': 1000,
-    'nCells': 10000,
+    # A batch of 1000 cells reads the random-pair variance of B about 0.4% low: a cell's random
+    # partner comes from the same short lineage, whose mothers are more alike than mothers in
+    # general. Every batch has this bias, so more batches do not remove it. Batches of 5000
+    # cells should bring it under 0.1% (extrapolated, not measured) at no extra cost, since
+    # var_rtol already asks for about 100000 cells per parameter; figures S02 and S03 would
+    # then get min_batches * 5000 cells. The LAS is not affected.
+    'nCells': 1000,     # per batch; batches are added until the errors are within tolerance
+    'min_batches': 10,     # figures S02 and S03 use the cells of these batches
+    'max_batches': 1000,
+    'las_atol': 0.01,     # tolerance on the standard error of the LAS
+    'var_rtol': 0.01,     # and on that of each variance, as a fraction of the variance
     'nCells_equilibrium': 10,
     'Tcc': 1000,
     'varTcc': 0,
@@ -23,7 +33,7 @@ metadata = {
 }
 
 def _simulate_single_pprod(task_args):
-    """Worker task simulating one parameter value."""
+    """Worker task simulating one batch of cells for one parameter value."""
     PprodAindex, PprodA, meta, seed = task_args
     task_rng = np.random.default_rng(seed)
 
@@ -48,17 +58,17 @@ def _simulate_single_pprod(task_args):
     }
 
 if __name__ == '__main__':
-    # Generate statistically independent, deterministic seeds for each parameter
-    master_rng = np.random.default_rng(seed=metadata['seed'])
-    seeds = master_rng.integers(0, 2**63 - 1, size=len(metadata['PprodAs']))
-
+    # run_batches adds a statistically independent, deterministic seed for each batch
     tasks = [
-        (idx, pprodA, metadata, seeds[idx])
+        (idx, pprodA, metadata)
         for idx, pprodA in enumerate(metadata['PprodAs'])
     ]
 
-    sweep_results = run_pool(_simulate_single_pprod, tasks, desc=metadata['experiment_name'],
-                             sort_key=lambda task: task[1])   # start the costly points first
+    # Batches of cells are added to each parameter until its errors are within tolerance
+    sweep_results = run_batches(_simulate_single_pprod, tasks, metadata,
+                                desc=metadata['experiment_name'],
+                                sort_key=lambda task: task[1],   # start the costly points first
+                                per_cell=('mother_As', 'mother_Bs', 'dsis', 'drnd'))
 
     # Stack results along axis 0 (maintains exact same shape as sequential version)
     results = {
