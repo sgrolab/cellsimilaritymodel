@@ -3,6 +3,7 @@ import numpy as np
 from datetime import datetime 
 from las_model.utils.cell import Cell
 from las_model.utils.config import PROJECT_DIR
+from las_model.utils.batches import run_batches
 from las_model.utils.output import save_experiment 
 
 # Experiment metadata
@@ -11,7 +12,10 @@ metadata = {
     'experiment_directory': 'asymmetric',
     'created': datetime.now().isoformat(),
     'seed': 1000,
-    'nCells': 10000,
+    'nCells': 1000,     # per batch; batches are added until the errors are within tolerance
+    'min_batches': 10,
+    'max_batches': 1000,
+    'las_atol': 0.01,     # tolerance on the standard error of the LAS
     'nCells_equilibrium': 10,
     'Tcc': 1000,
     'Tcc_var': 0,
@@ -21,16 +25,12 @@ metadata = {
     'biases': list(np.linspace(0.55,1,10)),
 }
 
-# Pin random seed 
-rng = np.random.default_rng(seed=metadata['seed'])
+# === Simulate one batch of mother cells for one bias ==========================================
+def _simulate_single_bias(task_args):
+    bias, seed = task_args
 
-# Set arrays for saving data 
-vardsis = []
-vardrnd = []
-normvar = []
-
-# === Iterate over biases and simulate mother cells ==========================================
-for bias in metadata['biases']:
+    # Pin random seed
+    rng = np.random.default_rng(seed=seed)
 
     print(f"Simulating bias: {bias}")
 
@@ -78,13 +78,26 @@ for bias in metadata['biases']:
         drnd[:,k] = cell1 - cell2
 
     # Compute variance of pairwise differences
-    vardsis.append(np.var(dsis, axis=1))
-    vardrnd.append(np.var(drnd, axis=1))
-    normvar.append(1-vardsis[-1][0]/vardrnd[-1][0])
+    return {
+        'vardsis': np.var(dsis, axis=1),
+        'vardrnd': np.var(drnd, axis=1),
+    }
+
+# === Iterate over biases, adding batches to each until its errors are within tolerance ========
+tasks = [(bias,) for bias in metadata['biases']]
+sweep_results = run_batches(_simulate_single_bias, tasks, metadata,
+                            desc=metadata['experiment_name'])
+
+# Stack results. The LAS is saved for A alone, as before; results holds everything
+results = {
+    key: np.stack([res[key] for res in sweep_results], axis=0)
+    for key in sweep_results[0].keys()
+}
+vardsis, vardrnd, normvar = results['vardsis'], results['vardrnd'], results['normvar'][:,0]
 
 exp_dir = save_experiment(
     experiment_name=metadata['experiment_name'],
-    data=[metadata['biases'],vardsis,vardrnd,normvar],
+    data=[metadata['biases'],vardsis,vardrnd,normvar,results],
     metadata=metadata,
     base_dir=PROJECT_DIR / metadata['experiment_directory'],
 )

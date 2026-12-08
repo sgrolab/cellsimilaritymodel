@@ -5,6 +5,7 @@ from datetime import datetime
 from las_model.utils.cell import Cell
 from las_model.utils.config import PROJECT_DIR
 from las_model.utils.output import save_experiment
+from las_model.utils.batches import run_batches
 
 # Experiment metadata
 metadata = {
@@ -12,7 +13,10 @@ metadata = {
     'experiment_directory': 'varTcc',
     'created': datetime.now().isoformat(),
     'seed': 1000,
-    'nCells': 10000,
+    'nCells': 1000,     # per batch; batches are added until the errors are within tolerance
+    'min_batches': 10,
+    'max_batches': 1000,
+    'las_atol': 0.01,     # tolerance on the standard error of the LAS
     'nCells_equilibrium': 10,
     'Tcc': 1000,
     'varTccs': list(np.logspace(0,3,11)),
@@ -20,18 +24,12 @@ metadata = {
     'PprodA': 10**-1,
 }
 
-# Pin random seed 
-rng = np.random.default_rng(seed=metadata['seed'])
+# === Simulate one batch of mother cells for one varTcc value ==================================
+def _simulate_single_varTcc(task_args):
+    varTcc, seed = task_args
 
-# Accumulate results 
-results = {
-    'vardsis': [],
-    'vardrnd': [],
-    'normvar': [],
-}
-
-# === Iterate over varTcc values and simulate mother cells ==========================================
-for varTcc in metadata['varTccs']:
+    # Pin random seed
+    rng = np.random.default_rng(seed=seed)
 
     print(f"Simulating for varTcc: {varTcc}")
 
@@ -46,13 +44,22 @@ for varTcc in metadata['varTccs']:
     divStates = motherCell.getMotherStates()
     _, _, vardsis, vardrnd, normvar = calculate_division_differences(divStates, rng)
 
-    # Append to results 
-    results['vardsis'].append(vardsis)
-    results['vardrnd'].append(vardrnd)
-    results['normvar'].append(normvar)
+    return {
+        'vardsis': vardsis,
+        'vardrnd': vardrnd,
+        'normvar': normvar,
+    }
+
+# === Iterate over varTcc values, adding batches to each until its errors are within tolerance =
+tasks = [(varTcc,) for varTcc in metadata['varTccs']]
+sweep_results = run_batches(_simulate_single_varTcc, tasks, metadata,
+                            desc=metadata['experiment_name'])
 
 # Stack results 
-results = {key: np.stack(v, axis=0) for key, v in results.items()}
+results = {
+    key: np.stack([res[key] for res in sweep_results], axis=0)
+    for key in sweep_results[0].keys()
+}
 
 # Save results 
 exp_dir = save_experiment(
