@@ -113,7 +113,9 @@ def run_batches(worker, tasks, metadata, desc=None, sort_key=None, per_cell=(),
     are independent and the results do not depend on the number of workers.
 
     metadata sets the rule:
-      min_batches   every task gets at least this many batches (2 or more)
+      min_batches   every task gets at least this many batches (2 or more). Use 10 or more:
+                    in figure 02's burst sweep, the tasks that stopped on 5 to 9 batches
+                    reported standard errors about a quarter too small
       max_batches   and at most this many, converged or not
       las_atol      tolerance on the standard error of the LAS
       var_rtol      tolerance on the standard errors of 'vardsis' and 'vardrnd', as a
@@ -158,11 +160,11 @@ def run_batches(worker, tasks, metadata, desc=None, sort_key=None, per_cell=(),
             results[i] = _summarize(batches[i], metadata, per_cell)
             ratio = _worst_ratio(results[i], metadata)
             # A task stops the first time it passes. Now and then one passes by luck, on a
-            # spread that came out too small: with min_batches = 5 and las_atol = 0.01, about
-            # 2.5% of tasks whose LAS is near 0 stop with under half the batches they need, and
-            # their true error is then up to 2.7 times the tolerance. A second pass would guard
+            # spread that came out too small: with min_batches = 10 and las_atol = 0.01, about
+            # 1.7% of tasks whose LAS is near 0 stop with under half the batches they need, and
+            # their true error is then up to twice the tolerance. A second pass would guard
             # against it: on passing, give the task half as many batches again and stop only if
-            # it passes once more. That cuts the 2.5% to 0.3%, but every task then runs 50% more
+            # it passes once more. That cuts the 1.7% to 0.2%, but every task then runs 50% more
             # batches, so it is not done.
             results[i]['converged'] = bool(ratio <= 1)
             targets[i] = _next_target(len(batches[i]), ratio, metadata)

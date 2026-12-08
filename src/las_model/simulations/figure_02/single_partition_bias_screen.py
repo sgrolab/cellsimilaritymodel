@@ -13,7 +13,7 @@ metadata = {
     'created': datetime.now().isoformat(),
     'seed': 1000,
     'nCells': 1000,     # per batch; batches are added until the errors are within tolerance
-    'min_batches': 5,
+    'min_batches': 10,
     'max_batches': 1000,
     'las_atol': 0.01,     # tolerance on the standard error of the LAS
     'nCells_equilibrium': 10,
